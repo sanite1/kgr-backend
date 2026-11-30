@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import ApiResponse from "../errors/apiResponse";
 import PaginatedResponse from "../errors/paginatedResponse";
 import ApiError from "../errors/apiError";
@@ -10,6 +9,7 @@ import User from "../models/User";
 import { dayString } from "../helpers/day";
 import logger from "../config/logger";
 import { nextSequence } from "../helpers/sequence";
+import { runOnce } from "../helpers/runOnce";
 import {
   sightingsOnDay,
   lastSightingsMap,
@@ -175,27 +175,17 @@ const seedAutoChain = async () => {
   }
   return seeded;
 };
-// waiting for the DB connection matters: at module import mongoose only
-// buffers queries, and a slow connect would time the seeder out silently
-const runSeeder = () =>
-  seedAutoChain()
-    .then((n) =>
-      logger.info(
-        n > 0
-          ? `Attendance auto-chain: seeded ${n} previous log(s)`
-          : "Attendance auto-chain: nothing to seed",
-      ),
-    )
-    .catch((error: Error) =>
-      logger.error("Attendance auto-chain seeding failed", {
-        message: error.message,
-      }),
-    );
-if (mongoose.connection.readyState === 1) {
-  void runSeeder();
-} else {
-  mongoose.connection.once("connected", () => void runSeeder());
-}
+// Runs once ever, through the shared one-time job batch, so a cold
+// start no longer pays a count query for work finished long ago. New
+// logs are created with autoChain already set.
+runOnce("migration_attendance_auto_chain", async () => {
+  const n = await seedAutoChain();
+  logger.info(
+    n > 0
+      ? `Attendance auto-chain: seeded ${n} previous log(s)`
+      : "Attendance auto-chain: nothing to seed",
+  );
+});
 
 // GET /api/battery-attendance/fleet: the blank sheet for a new log.
 // Every registered pack, with today's checklist/receipt sighting and

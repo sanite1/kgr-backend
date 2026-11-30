@@ -21,13 +21,9 @@ const handlebarOptions = {
 
 transporter.use("compile", hbs(handlebarOptions));
 
-if (process.env.SMTP_USER && process.env.SMTP_PASSWORD) {
-  transporter.verify((error: any, _success: any) => {
-    if (error)
-      logger.error("SMTP connection error", { message: error.message });
-    else logger.info("SMTP server is ready to send messages");
-  });
-} else {
+// No verify() at boot: on serverless it opened a TLS session to the
+// mail server on every cold start. A bad config surfaces on first send.
+if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
   logger.warn("SMTP credentials not configured: emails will not be sent");
 }
 

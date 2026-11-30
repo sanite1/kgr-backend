@@ -46,7 +46,7 @@ dotenv.config();
 // registers the global mongoose safety net; must run before models compile
 import "./config/mongoosePlugins";
 import cors from "cors";
-import { connectDb } from "./config/db";
+import { connectDb, ensureDb } from "./config/db";
 import { connectRedis } from "./config/redis";
 import { validateEnv } from "./config/validateEnv";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler";
@@ -132,6 +132,9 @@ const corsOption = {
     return cb(new Error(`Origin ${origin} is not allowed by CORS`));
   },
   credentials: true,
+  // let browsers remember the preflight answer instead of re-asking
+  // before every request (Chrome caps this at 2 hours)
+  maxAge: 86400,
 };
 app.use(cors(corsOption));
 
@@ -144,8 +147,9 @@ const RATE_LIMIT_WINDOW_MS =
   Number(process.env.RATE_LIMIT_WINDOW_MS) || 5 * 60 * 1000;
 app.use(rateLimiter(RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS));
 
-// Connect databases
-connectDb();
+// Connect databases. Started at boot so the first request finds it
+// ready; a failure here is logged, not fatal, and ensureDb retries.
+connectDb().catch(() => undefined);
 connectRedis();
 
 // Health check
@@ -159,6 +163,8 @@ app.get("/api/health", (_req, res) => {
 });
 
 // Route mounting (prefix lives ONLY here)
+// every API route needs the database; preflights never get this far
+app.use("/api", ensureDb);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/contact", contactRoutes);
