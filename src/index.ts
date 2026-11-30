@@ -83,6 +83,7 @@ import companyAssetRoutes from "./routes/companyAsset.routes";
 import { runGrowthPlannerGrant } from "./config/growthPlannerAccess";
 import savingsGoalRoutes from "./routes/savingsGoal.routes";
 import notificationRoutes from "./routes/notification.routes";
+import dashboardRoutes from "./routes/dashboard.routes";
 import moneyBookRoutes from "./routes/moneyBook.routes";
 import partnershipRoutes from "./routes/partnership.routes";
 import gatePassRoutes from "./routes/gatePass.routes";
@@ -193,6 +194,7 @@ app.use("/api/finance", financeRoutes);
 app.use("/api/assets", companyAssetRoutes);
 runGrowthPlannerGrant();
 app.use("/api/goals", savingsGoalRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 // The bell's counts endpoint is switched off to save CPU; the route,
 // controller and service stay so it can be remounted with one line.
 const NOTIFICATIONS_ENABLED = false;

@@ -19,7 +19,7 @@ const nameOf = async (id: string): Promise<string> => {
 
 // which items belong to which view. "Attention" is the ringing pile:
 // open, dated today or earlier, and not asleep.
-const viewFilter = (view: TodoView): Record<string, any> => {
+export const viewFilter = (view: TodoView): Record<string, any> => {
   const now = new Date();
   const today = dayString();
   if (view === "all") return {};
