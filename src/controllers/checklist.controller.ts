@@ -9,6 +9,7 @@ import {
   updateChecklistEntryService,
   getChecklistDaysService,
   deleteChecklistEntryService,
+  getChecklistDeletionsService,
 } from "../services/checklist.service";
 import {
   ICreateChecklistEntry,
@@ -126,6 +127,21 @@ export const deleteChecklistEntry = async (
     const result = await deleteChecklistEntryService(
       req.params.id,
       requester(req),
+    );
+    sendResponse(res, result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getChecklistDeletions = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const result = await getChecklistDeletionsService(
+      req.query as unknown as IChecklistCompareQuery,
     );
     sendResponse(res, result);
   } catch (error) {

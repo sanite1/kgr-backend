@@ -16,6 +16,7 @@ import {
   updateWarehouseItem,
   adjustWarehouseStock,
   getWarehouseMovements,
+  getStockCompare,
 } from "../controllers/warehouse.controller";
 
 const router = Router();
@@ -23,6 +24,8 @@ const router = Router();
 router.use(isAuthenticated);
 
 // everyone signed in can see warehouse stock; changing it is store work
+// inventory beside warehouse, item by item (static path before params)
+router.get("/compare", getStockCompare);
 router.get("/", listItemsValidation(), getWarehouseItems);
 router.post(
   "/",

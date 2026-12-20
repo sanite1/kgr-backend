@@ -6,6 +6,7 @@ import {
   updateWarehouseItemService,
   adjustWarehouseStockService,
   getWarehouseMovementsService,
+  getStockCompareService,
 } from "../services/warehouse.service";
 import {
   ICreateItemRequest,
@@ -89,6 +90,18 @@ export const getWarehouseMovements = async (
       req.query as IMovementsQuery,
     );
     sendResponse(res, result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getStockCompare = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    sendResponse(res, await getStockCompareService());
   } catch (error) {
     next(error);
   }

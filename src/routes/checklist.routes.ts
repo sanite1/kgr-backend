@@ -18,6 +18,7 @@ import {
   getChecklistReceiptsCompare,
   getChecklistDays,
   deleteChecklistEntry,
+  getChecklistDeletions,
   updateChecklistEntry,
 } from "../controllers/checklist.controller";
 
@@ -45,6 +46,13 @@ router.get(
   authorizeRoles(...MANAGERS),
   checklistCompareValidation(),
   getChecklistReceiptsCompare,
+);
+// what was taken off the sheets, and by whom: management's view
+router.get(
+  "/deleted",
+  authorizeRoles(...MANAGERS),
+  checklistCompareValidation(),
+  getChecklistDeletions,
 );
 router.get("/", listChecklistValidation(), getChecklist);
 router.post("/", createChecklistEntryValidation(), createChecklistEntry);

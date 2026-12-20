@@ -2,6 +2,8 @@ import ApiResponse from "../errors/apiResponse";
 import PaginatedResponse from "../errors/paginatedResponse";
 import ApiError from "../errors/apiError";
 import WarehouseItem from "../models/WarehouseItem";
+import InventoryItem from "../models/InventoryItem";
+import { canonBattery as canon } from "../helpers/batterySighting";
 import WarehouseMovement from "../models/WarehouseMovement";
 import { alertIfLowStock } from "../helpers/lowStock";
 import {
@@ -204,4 +206,70 @@ export const getWarehouseMovementsService = async (
     pageSize,
     "Movements retrieved successfully",
   );
+};
+
+// GET /api/warehouse/compare: every active item, with what the
+// inventory holds beside what the warehouse holds. The two lists are
+// typed by hand, so names are matched forgivingly (case, spaces and
+// punctuation ignored); items found on only one side still get a row.
+export const getStockCompareService = async () => {
+  const [inventory, warehouse] = await Promise.all([
+    InventoryItem.find({ isActive: true })
+      .select("name category unit quantityOnHand")
+      .lean(),
+    WarehouseItem.find({ isActive: true })
+      .select("name category unit quantityOnHand")
+      .lean(),
+  ]);
+
+  type Side = { id: string; name: string; unit: string; quantity: number };
+  const rows = new Map<
+    string,
+    {
+      name: string;
+      category: string;
+      inventory: Side | null;
+      warehouse: Side | null;
+    }
+  >();
+  const add = (
+    side: "inventory" | "warehouse",
+    item: (typeof inventory)[number],
+  ) => {
+    const key = canon(item.name);
+    const row = rows.get(key) ?? {
+      name: item.name,
+      category: item.category,
+      inventory: null,
+      warehouse: null,
+    };
+    const prev = row[side];
+    // the same name typed twice on one side: add the quantities up
+    row[side] = {
+      id: String(item._id),
+      name: item.name,
+      unit: item.unit,
+      quantity: (prev?.quantity ?? 0) + item.quantityOnHand,
+    };
+    rows.set(key, row);
+  };
+  inventory.forEach((i) => add("inventory", i));
+  warehouse.forEach((w) => add("warehouse", w as any));
+
+  const list = [...rows.values()]
+    .map((r) => ({
+      ...r,
+      total: (r.inventory?.quantity ?? 0) + (r.warehouse?.quantity ?? 0),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return new ApiResponse(200, "Stock comparison retrieved successfully", {
+    rows: list,
+    totals: {
+      items: list.length,
+      both: list.filter((r) => r.inventory && r.warehouse).length,
+      inventoryOnly: list.filter((r) => r.inventory && !r.warehouse).length,
+      warehouseOnly: list.filter((r) => !r.inventory && r.warehouse).length,
+    },
+  });
 };

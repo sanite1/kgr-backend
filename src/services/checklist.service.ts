@@ -5,6 +5,7 @@ import ChecklistEntry from "../models/ChecklistEntry";
 import Receipt from "../models/Receipt";
 import BatterySwap from "../models/BatterySwap";
 import User from "../models/User";
+import ChecklistDeletion from "../models/ChecklistDeletion";
 import { dayString } from "../helpers/day";
 import { UserRole } from "../interfaces/helper.interface";
 import {
@@ -564,10 +565,44 @@ export const deleteChecklistEntryService = async (
     throw new ApiError(400, "Past days can only be corrected by an admin");
   }
 
+  // keep a record before it leaves the sheet: management needs to see
+  // which bus and battery were taken off, and by whom
+  const deleter = await User.findById(requester.id);
+  await ChecklistDeletion.create({
+    date: entry.date,
+    kind: entry.kind,
+    busName: entry.busName,
+    session: entry.session,
+    batteryName: entry.batteryName,
+    trips: entry.trips,
+    addedByName: entry.addedByName,
+    addedAt: entry.createdAt,
+    deletedBy: requester.id,
+    deletedByName: deleter
+      ? `${deleter.firstName} ${deleter.lastName}`.trim()
+      : "",
+    deletedAt: new Date(),
+  });
   await entry.deleteOne();
   return new ApiResponse(
     200,
     `${entry.busName} removed from the ${SHEET_LABEL[entry.kind]} checklist`,
     undefined,
   );
+};
+
+// GET /api/checklists/deleted?date=: every entry removed from that
+// day's sheets, newest removal first (management only)
+export const getChecklistDeletionsService = async (
+  query: IChecklistCompareQuery,
+) => {
+  const date = query.date || dayString();
+  const rows = await ChecklistDeletion.find({ date })
+    .sort({ deletedAt: -1 })
+    .select("-__v")
+    .lean();
+  return new ApiResponse(200, "Deleted entries retrieved successfully", {
+    date,
+    rows,
+  });
 };
